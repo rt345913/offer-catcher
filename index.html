@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offer捕手 · 求职匹配智能体</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --blue-1:#0052d4; --blue-2:#1890ff; --blue-3:#4364f7; --blue-light:#e6f4ff;
+    --cyan:#00c6fb; --bg:#f4f7fb; --card:#ffffff; --text:#1a2233; --text-sub:#5a6b85;
+    --line:#e8eef6; --green:#16a34a; --green-bg:#e8f7ef; --red:#e5484d; --red-bg:#fdeced;
+    --orange:#f59e0b; --orange-bg:#fef3e2; --shadow:0 10px 30px rgba(24,144,255,.08),0 2px 8px rgba(0,0,0,.04);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6;
+    background-image:radial-gradient(circle at 12% 8%,rgba(24,144,255,.10),transparent 38%),
+                     radial-gradient(circle at 88% 0%,rgba(0,198,251,.10),transparent 36%);
+    min-height:100vh;
+  }
+
+  /* Header */
+  header{
+    background:linear-gradient(120deg,var(--blue-1),var(--blue-2) 55%,var(--cyan));
+    color:#fff;padding:20px 32px;display:flex;align-items:center;gap:16px;
+    box-shadow:0 6px 24px rgba(0,82,212,.25);position:relative;overflow:hidden;
+  }
+  header::after{content:"";position:absolute;inset:0;background:
+    linear-gradient(90deg,transparent,rgba(255,255,255,.10) 50%,transparent) 0 0/40px 100% repeat-x;opacity:.4}
+  .logo{width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.18);
+    display:flex;align-items:center;justify-content:center;font-size:24px;backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,.35);flex-shrink:0}
+  .brand h1{font-size:21px;font-weight:800;letter-spacing:.5px}
+  .brand p{font-size:12.5px;opacity:.88;font-weight:400}
+  .header-tag{margin-left:auto;background:rgba(255,255,255,.16);padding:6px 14px;border-radius:30px;
+    font-size:12px;font-weight:600;border:1px solid rgba(255,255,255,.3);white-space:nowrap}
+
+  /* Layout */
+  main{max-width:1320px;margin:0 auto;padding:26px 24px 48px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:start}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+    border:1px solid var(--line);overflow:hidden}
+
+  /* Left: input */
+  .input-card{padding:22px 22px 24px}
+  .card-title{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:700;margin-bottom:14px;color:var(--text)}
+  .card-title .dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(var(--blue-2),var(--cyan))}
+  .card-title .num{margin-left:auto;font-size:12px;color:var(--text-sub);font-weight:500}
+  .field{margin-bottom:18px}
+  .field label{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:7px}
+  .field label .req{color:var(--red);font-size:12px}
+  .field label .hint{margin-left:auto;font-size:11.5px;color:var(--text-sub);font-weight:400}
+  textarea{width:100%;border:1.6px solid var(--line);border-radius:11px;padding:12px 14px;font-size:13.5px;
+    font-family:inherit;resize:vertical;min-height:118px;transition:.18s;background:#fbfcfe;color:var(--text)}
+  textarea:focus{outline:none;border-color:var(--blue-2);background:#fff;box-shadow:0 0 0 4px rgba(24,144,255,.12)}
+  textarea::placeholder{color:#aeb8cc}
+
+  .upload{border:2px dashed #c7d6ea;border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;
+    transition:.18s;background:#fbfcfe;position:relative}
+  .upload:hover,.upload.drag{border-color:var(--blue-2);background:var(--blue-light)}
+  .upload .ic{font-size:26px;margin-bottom:4px}
+  .upload p{font-size:13px;color:var(--text-sub)}
+  .upload p b{color:var(--blue-2)}
+  .upload .types{font-size:11px;color:#9aa6bb;margin-top:3px}
+  .upload input{display:none}
+  .file-chip{display:none;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;background:var(--blue-light);
+    border-radius:9px;font-size:12.5px;color:var(--blue-1);font-weight:600}
+  .file-chip.show{display:flex}
+  .file-chip .rm{margin-left:auto;cursor:pointer;color:var(--red);font-weight:700}
+
+  .btn-row{display:flex;gap:12px;margin-top:6px}
+  .btn{flex:1;border:none;padding:14px 18px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;
+    transition:.2s;display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.5px}
+  .btn-primary{background:linear-gradient(120deg,var(--blue-1),var(--blue-2));color:#fff;
+    box-shadow:0 8px 22px rgba(24,144,255,.35)}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(24,144,255,.45)}
+  .btn-primary:active{transform:translateY(0)}
+  .btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+  .btn-ghost{flex:0 0 auto;background:#eef3fb;color:var(--blue-1);padding:14px 18px}
+  .btn-ghost:hover{background:#e2ebf7}
+
+  /* Right: results */
+  .result-card{padding:22px 22px 24px}
+  .empty{text-align:center;padding:60px 10px;color:#aab4c4}
+  .empty .ic{font-size:50px;margin-bottom:12px;opacity:.7}
+  .empty h3{font-size:16px;color:var(--text-sub);font-weight:600;margin-bottom:6px}
+  .empty p{font-size:13px}
+
+  /* Loading */
+  .loading{text-align:center;padding:50px 10px}
+  .loading .brain{width:64px;height:64px;margin:0 auto 16px;position:relative}
+  .loading .brain::before,.loading .brain::after{content:"";position:absolute;inset:0;border-radius:50%;
+    border:4px solid transparent;border-top-color:var(--blue-2);animation:spin 1s linear infinite}
+  .loading .brain::after{inset:8px;border-top-color:var(--cyan);animation:spin 1.4s linear infinite reverse}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading h3{font-size:15px;color:var(--blue-1);margin-bottom:10px}
+  .loading .step{font-size:12.5px;color:var(--text-sub);margin-top:5px;min-height:18px;transition:.3s}
+  .loading .step.done{color:var(--green)}
+
+  /* Score ring */
+  .score-wrap{display:flex;align-items:center;gap:24px;flex-wrap:wrap;justify-content:center;
+    background:linear-gradient(135deg,var(--blue-light),#f0f8ff);border-radius:14px;padding:22px;margin-bottom:18px}
+  .ring-box{position:relative;width:170px;height:170px;flex-shrink:0}
+  .ring-box svg{transform:rotate(-90deg)}
+  .ring-bg{stroke:#dbe7f5;stroke-width:13;fill:none}
+  .ring-fg{stroke:url(#grad);stroke-width:13;fill:none;stroke-linecap:round;
+    stroke-dasharray:471;stroke-dashoffset:471;transition:stroke-dashoffset 1.3s cubic-bezier(.22,1,.36,1)}
+  .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring-score{font-size:46px;font-weight:800;background:linear-gradient(var(--blue-1),var(--cyan));
+    -webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+  .ring-score .u{font-size:18px}
+  .ring-label{font-size:12px;color:var(--text-sub);margin-top:4px;font-weight:600}
+  .score-meta{flex:1;min-width:180px}
+  .score-meta .verdict{font-size:17px;font-weight:800;margin-bottom:4px}
+  .score-meta .desc{font-size:12.5px;color:var(--text-sub);margin-bottom:12px}
+  .mini-stat{display:flex;justify-content:space-between;padding:6px 0;border-top:1px dashed var(--line);font-size:12.5px}
+  .mini-stat b{color:var(--blue-1)}
+
+  /* sections */
+  .res-section{margin-top:18px}
+  .res-section h4{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-bottom:10px}
+  .res-section h4 .cnt{margin-left:auto;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;background:var(--blue-light);color:var(--blue-1)}
+  .tag{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:8px;font-size:12.5px;font-weight:600;margin:0 6px 6px 0}
+  .tag.pass{background:var(--green-bg);color:var(--green)}
+  .tag.fail{background:var(--red-bg);color:var(--red)}
+  .tag.adv{background:var(--blue-light);color:var(--blue-1)}
+  .tag.gap{background:var(--orange-bg);color:var(--orange)}
+  .tag .ti{font-size:14px}
+
+  .list-item{display:flex;gap:10px;padding:11px 12px;border-radius:10px;margin-bottom:7px;font-size:13px;align-items:flex-start}
+  .list-item .li-ic{font-size:15px;flex-shrink:0;line-height:1.5}
+  .list-item .li-body b{font-weight:700;display:block;margin-bottom:1px}
+  .list-item .li-body span{color:var(--text-sub);font-size:12px}
+  .list-item.adv{background:#f3f8ff;border-left:3px solid var(--blue-2)}
+  .list-item.gap{background:#fff7ed;border-left:3px solid var(--orange)}
+  .list-item.tip{background:#f5fbf6;border-left:3px solid var(--green)}
+  .list-item .pri{margin-left:auto;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:20px;white-space:nowrap;flex-shrink:0}
+  .pri.h{background:var(--red-bg);color:var(--red)}
+  .pri.m{background:var(--orange-bg);color:var(--orange)}
+  .pri.l{background:var(--blue-light);color:var(--blue-1)}
+
+  .checklist .ci{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:9px;margin-bottom:6px;font-size:13px;background:#fbfcfe;border:1px solid var(--line)}
+  .checklist .ci .cic{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;font-weight:700;color:#fff}
+  .ci.ok .cic{background:var(--green)} .ci.no .cic{background:var(--red)}
+  .ci .cit{flex:1} .ci .cit b{font-weight:600}
+  .ci .cis{font-size:11.5px;color:var(--text-sub)}
+
+  footer{text-align:center;padding:24px;color:#9aa6bb;font-size:12px}
+  footer b{color:var(--blue-2)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎯</div>
+  <div class="brand">
+    <h1>Offer捕手</h1>
+    <p>AI 求职匹配智能体 · 让每一份简历都精准命中</p>
+  </div>
+  <div class="header-tag">⚡ 智能匹配引擎 v2.0</div>
+</header>
+
+<main>
+<div class="grid">
+
+  <!-- ============ 左侧输入区 ============ -->
+  <section class="card input-card">
+    <div class="card-title"><span class="dot"></span> 输入区 <span class="num">填写岗位JD与简历信息</span></div>
+
+    <div class="field">
+      <label>📋 岗位 JD（职位描述）<span class="req">*</span>
+        <span class="hint">粘贴完整招聘要求效果最佳</span></label>
+      <textarea id="jd" placeholder="例如：&#10;岗位：Java后端开发工程师（应届）&#10;职责：负责后端服务开发与维护...&#10;要求：&#10;1. 本科及以上学历，计算机相关专业&#10;2. 熟悉 Java、Spring 框架&#10;3. 了解 MySQL、Redis&#10;4. 良好的沟通能力与团队协作精神"></textarea>
+    </div>
+
+    <div class="field">
+      <label>📄 简历文本 <span class="hint">可直接粘贴，或用下方上传</span></label>
+      <textarea id="resume" placeholder="粘贴你的简历内容：教育背景、技能、项目经历、实习经历、获奖证书等..."></textarea>
+    </div>
+
+    <div class="field">
+      <label>📎 简历文件上传 <span class="hint">支持 .txt / .docx / .pdf</span></label>
+      <label class="upload" id="uploadZone">
+        <div class="ic">⬆️</div>
+        <p>点击或拖拽文件到此处 <b>上传简历</b></p>
+        <div class="types">支持 TXT / DOCX / PDF · 文件内容将自动填入上方文本框</div>
+        <input type="file" id="fileInput" accept=".txt,.docx,.pdf,.md">
+      </label>
+      <div class="file-chip" id="fileChip">
+        <span>📄</span><span id="fileName"></span><span class="rm" id="fileRemove">✕ 移除</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="matchBtn">🚀 开始匹配</button>
+      <button class="btn btn-ghost" id="demoBtn" title="一键填入示例数据">✨ 示例</button>
+    </div>
+  </section>
+
+  <!-- ============ 右侧结果区 ============ -->
+  <section class="card result-card" id="resultCard">
+    <div class="card-title"><span class="dot"></span> 匹配分析报告 <span class="num">AI 智能评估</span></div>
+    <div class="empty" id="emptyState">
+      <div class="ic">🔍</div>
+      <h3>等待开始匹配</h3>
+      <p>填写左侧岗位 JD 与简历后，点击「开始匹配」</p>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer>Powered by <b>Offer捕手 AI 引擎</b> · 本工具基于关键词智能匹配，结果仅供参考 · 祝你早日拿到心仪 Offer 🎉</footer>
+
+<script>
+/* ===================== 关键词知识库 ===================== */
+const SKILL_LIB = {
+  "编程语言":["java","python","javascript","typescript","c++","c语言","go","golang","php","rust","c#","kotlin","swift","scala","ruby","r语言","matlab","shell","sql"],
+  "后端框架":["spring","springboot","spring boot","springmvc","mybatis","django","flask","express","koa","node.js","nodejs","netty","hibernate"],
+  "前端框架":["react","vue","angular","vue.js","react.js","next.js","nuxt","jquery","elementui","element-ui","ant design","antd","bootstrap","tailwind","webpack","vite","typescript"],
+  "数据库":["mysql","redis","mongodb","postgresql","oracle","sql server","elasticsearch","kafka","rabbitmq","neo4j","sqlite","hbase","hive","clickhouse"],
+  "运维与云":["linux","docker","kubernetes","k8s","ci/cd","jenkins","git","svn","nginx","aws","阿里云","腾讯云","devops","shell","ansible","prometheus","grafana"],
+  "算法与AI":["机器学习","深度学习","算法","数据结构","pytorch","tensorflow","keras","nlp","自然语言处理","计算机视觉","cv","推荐系统","强化学习","大模型","llm","gpt","transformer","数据挖掘","特征工程","sklearn","scikit-learn","pandas","numpy"],
+  "数据与分析":["数据分析","数据可视化","excel","tableau","powerbi","power bi","sql","etl","数据建模","ab测试","a/b测试","bi","数据仓库","用户画像"],
+  "产品设计":["产品规划","需求分析","用户研究","竞品分析","axure","原型设计","prd","产品文档","用户故事","敏捷","scrum","产品迭代"],
+  "运营":["内容运营","活动运营","用户运营","社群运营","新媒体运营","文案","短视频","抖音","小红书","公众号","数据复盘","拉新","留存","转化","裂变","seo","sem"],
+  "设计":["ps","photoshop","ai","illustrator","figma","sketch","xd","ui设计","ux设计","视觉设计","交互设计","动效","蓝湖","即时设计"],
+  "测试":["自动化测试","性能测试","压力测试","接口测试","selenium","jmeter","postman","测试用例","qa","bug"],
+  "通用工具":["office","word","ppt","excel","git","项目管理","jira","confluence","飞书","钉钉","notion"]
+};
+const ALL_SKILLS = Object.values(SKILL_LIB).flat();
+const SOFT_SKILLS = ["沟通能力","沟通","团队协作","协作","学习能力","抗压能力","抗压","责任心","主动","主动性","逻辑思维","逻辑","执行力","创新能力","创新","细心","严谨","耐心","热情","自驱","自驱力","跨部门","领导力","时间管理","解决问题"];
+
+const DEGREE_MAP = {"博士":4,"硕士":3,"研究生":3,"本科":2,"学士":2,"大专":1,"专科":1,"中专":0,"高中":0};
+const CERT_LIB = ["cet-4","cet4","cet-6","cet6","英语四级","英语六级","六级","四级","托福","toefl","雅思","ielts","计算机三级","计算机二级","软考","pmp","cpa","acca","cfa","frm","教师资格证","法律职业资格","驾照","hcip","hcia","hcie","ocp","aws认证"];
+const EXP_PATTERNS = /(\d+|一|二|三|四|五|六|七|八|九|十)\s*年(?:工作经验|经验|工作经历|开发经验|项目经验|实习经验)/;
+
+/* ===================== 解析函数 ===================== */
+const norm = s => (s||"").toLowerCase().replace(/\s+/g," ");
+
+function extractSkills(text){
+  const t = norm(text); const found = new Set();
+  ALL_SKILLS.forEach(k=>{ if(t.includes(norm(k))) found.add(k); });
+  return [...found];
+}
+function extractSoft(text){
+  const t = norm(text); const found = new Set();
+  SOFT_SKILLS.forEach(k=>{ if(t.includes(norm(k))) found.add(k); });
+  return [...found];
+}
+function extractDegree(text){
+  const t = norm(text); let best=null, lv=0;
+  for(const k in DEGREE_MAP){ if(t.includes(norm(k)) && DEGREE_MAP[k]>lv){ lv=DEGREE_MAP[k]; best=k; } }
+  return {degree:best, level:lv};
+}
+function extractCerts(text){
+  const t = norm(text); const found=[];
+  CERT_LIB.forEach(k=>{ if(t.includes(norm(k)) && !found.includes(k)) found.push(k); });
+  // 规范证书名
+  return [...new Set(found.map(c=>{
+    if(/cet-?4|四级/.test(c)) return "CET-4 英语四级";
+    if(/cet-?6|六级/.test(c)) return "CET-6 英语六级";
+    if(/toefl|托福/.test(c)) return "托福";
+    if(/ielts|雅思/.test(c)) return "雅思";
+    return c.toUpperCase();
+  }))];
+}
+function extractExpYears(text){
+  const m = text.match(EXP_PATTERNS);
+  if(!m) return null;
+  const cn={"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9,"十":10};
+  return cn[m[1]]!==undefined ? cn[m[1]] : parseInt(m[1]);
+}
+function detectFresh(text){
+  return /应届|2025届|2024届|2026届|应届生|校招|实习生|在校生|大学生/.test(text);
+}
+function hasKeywords(text,arr){ const t=norm(text); return arr.filter(k=>t.includes(norm(k))); }
+
+/* JD 中识别硬性要求 */
+function parseHardRequirements(jdText){
+  const t = norm(jdText); const reqs=[];
+  // 学历要求
+  const deg = extractDegree(jdText);
+  if(deg.degree){
+    const must = /(本科及以上|硕士及以上|博士|要求.*本科|要求.*硕士|学历.*本科|学历.*硕士|统招本科|全日制本科|本科.*学历|硕士.*学历)/.test(t);
+    if(must || /以上/.test(jdText)) reqs.push({type:"degree",label:`学历要求：${deg.degree}及以上`,need:deg.level});
+    else reqs.push({type:"degree",label:`学历偏好：${deg.degree}`,need:deg.level,soft:true});
+  }
+  // 经验要求
+  const y = extractExpYears(jdText);
+  if(y!==null) reqs.push({type:"exp",label:`工作经验：${y}年`,need:y});
+  // 应届要求
+  if(detectFresh(jdText)) reqs.push({type:"fresh",label:"应届生/校招岗位",need:1,soft:true});
+  // 证书要求
+  const certs = hasKeywords(jdText,CERT_LIB);
+  if(/cet|四级|六级|英语/.test(t) && certs.length) reqs.push({type:"cert",label:`英语/证书要求`,need:1,certs});
+  // 必备技能（JD中出现的技能视为要求）
+  return reqs;
+}
+
+/* ===================== 匹配核心算法 ===================== */
+function runMatch(jdText, resumeText){
+  const jdSkills = extractSkills(jdText);
+  const rsSkills = extractSkills(resumeText);
+  const jdSoft = extractSoft(jdText);
+  const rsSoft = extractSoft(resumeText);
+  const jdCerts = extractCerts(jdText);
+  const rsCerts = extractCerts(resumeText);
+  const jdDeg = extractDegree(jdText);
+  const rsDeg = extractDegree(resumeText);
+  const jdExp = extractExpYears(jdText);
+  const rsExp = extractExpYears(resumeText);
+
+  const hardReqs = parseHardRequirements(jdText);
+
+  // 硬性门槛检测
+  const checks=[];
+  // 学历
+  if(jdDeg.degree){
+    const ok = rsDeg.level >= jdDeg.level;
+    checks.push({ok, label:`学历门槛`, detail:`JD要求：${jdDeg.degree}　|　简历：${rsDeg.degree||"未识别"}`});
+  }
+  // 经验
+  if(jdExp!==null){
+    const rExp = rsExp!==null?rsExp:(detectFresh(resumeText)?0:null);
+    const ok = rExp!==null && rExp>=jdExp;
+    checks.push({ok, label:`经验门槛`, detail:`JD要求：${jdExp}年　|　简历：${rExp===null?"未识别":rExp+"年"}`});
+  }
+  // 应届
+  if(detectFresh(jdText)){
+    const ok = detectFresh(resumeText) || /实习|项目|在校|学校|大学|学院/.test(resumeText);
+    checks.push({ok, label:`应届/校招适配`, detail:ok?"简历呈现在校/应届背景":"未明显体现应届生身份"});
+  }
+  // 英语证书
+  if(jdCerts.length){
+    const hit = jdCerts.filter(c=>rsCerts.some(rc=>rc.includes(c)||c.includes(rc)));
+    const ok = hit.length>0;
+    checks.push({ok, label:`英语/证书`, detail:`JD提及：${jdCerts.join("、")}　|　简历：${rsCerts.length?rsCerts.join("、"):"未识别"}`});
+  }
+  // 核心技能（取JD中出现频率高的前几个作为必备）
+  if(jdSkills.length){
+    const core = jdSkills.slice(0,3);
+    const hit = core.filter(s=>rsSkills.includes(s));
+    const ok = hit.length>=Math.ceil(core.length*0.6);
+    checks.push({ok, label:`核心技能门槛`, detail:`JD核心：${core.join("、")}　|　简历命中：${hit.length}/${core.length}`});
+  }
+
+  // 技能匹配度
+  const matched = jdSkills.filter(s=>rsSkills.includes(s));
+  const miss = jdSkills.filter(s=>!rsSkills.includes(s));
+  const extra = rsSkills.filter(s=>!jdSkills.includes(s));
+  const skillRate = jdSkills.length ? matched.length/jdSkills.length : 0.6;
+
+  // 软技能匹配
+  const softMatched = jdSoft.filter(s=>rsSoft.includes(s));
+  const softMiss = jdSoft.filter(s=>!rsSoft.includes(s));
+  const softRate = jdSoft.length ? softMatched.length/jdSoft.length : 0.7;
+
+  // 综合加分项
+  let bonus=0; const bonusItems=[];
+  if(/项目经验|项目经历|主导.*项目|负责.*项目|参与.*项目/.test(resumeText)){bonus+=6;bonusItems.push("有明确的项目经历描述");}
+  if(/实习|实习生|实习经历/.test(resumeText)){bonus+=5;bonusItems.push("具备相关实习经验");}
+  if(/获奖|奖学金|竞赛|比赛| ACM|蓝桥杯|数学建模|挑战杯|互联网\+/.test(resumeText)){bonus+=5;bonusItems.push("有获奖/竞赛经历");}
+  if(rsCerts.length>=2){bonus+=3;bonusItems.push("持有多种证书，综合素质好");}
+  if(/开源|github|gitee|博客|专利|论文/.test(resumeText)){bonus+=4;bonusItems.push("有开源/技术沉淀输出");}
+  if(miss.length===0 && jdSkills.length>0){bonus+=4;bonusItems.push("技能完全覆盖 JD 要求");}
+  bonus=Math.min(bonus,18);
+
+  // 门槛扣分
+  let penalty=0;
+  checks.forEach(c=>{ if(!c.ok) penalty += 7; });
+
+  // 总分计算
+  let baseScore = skillRate*62 + softRate*15;
+  let score = Math.round(baseScore + bonus - penalty);
+  score = Math.max(8, Math.min(98, score));
+
+  // 核心优势
+  const advantages=[];
+  matched.slice(0,6).forEach(s=>advantages.push({title:`匹配技能：${s}`,desc:"JD 明确要求，简历已具备，匹配度高"}));
+  if(softMatched.length) advantages.push({title:`软技能契合：${softMatched.slice(0,4).join("、")}`,desc:"岗位看重的综合素质你已具备"});
+  bonusItems.forEach(b=>advantages.push({title:b,desc:"加分亮点，提升综合竞争力"}));
+  if(extra.length) advantages.push({title:`额外技能储备：${extra.slice(0,4).join("、")}`,desc:"超出 JD 要求，可作为差异化优势"});
+
+  // 差距/风险
+  const gaps=[];
+  miss.slice(0,6).forEach(s=>gaps.push({title:`缺失技能：${s}`,desc:"JD 要求但简历未体现，建议补充学习或突出相关经验", pri: miss.indexOf(s)<2?"h":"m"}));
+  softMiss.forEach(s=>gaps.push({title:`软技能待加强：${s}`,desc:"JD 强调该素质，简历中未明显体现", pri:"l"}));
+  checks.filter(c=>!c.ok).forEach(c=>gaps.push({title:`门槛未达标：${c.label}`,desc:c.detail, pri:"h"}));
+  if(rsSkills.length<3) gaps.push({title:"简历技能关键词偏少",desc:"建议补充技术栈、工具、框架等具体关键词",pri:"m"});
+  if(!/项目|实习|经历|经验/.test(resumeText)) gaps.push({title:"缺少项目/实习经历描述",desc:"经历是应届生求职核心，建议详细补充",pri:"h"});
+
+  // 优化建议
+  const tips=[];
+  if(miss.length) tips.push({title:"针对性补齐技能短板",desc:`重点学习/复习：${miss.slice(0,3).join("、")}，可结合小项目练手写入简历`,pri:"h"});
+  if(checks.some(c=>!c.ok && c.label==="学历门槛")) tips.push({title:"学历不达标应对策略",desc:"可突出项目实战与技能深度，或考虑相近学历要求岗位，积累经验后跳槽",pri:"h"});
+  if(checks.some(c=>!c.ok && c.label==="经验门槛")) tips.push({title:"经验不足如何破局",desc:"用课程设计、开源项目、竞赛经历等替代，强调可快速上手的学习能力",pri:"m"});
+  if(!/量化|提升|提高|降低了|增长了|%|万|k\b/i.test(resumeText)) tips.push({title:"用数据量化你的成果",desc:"如\"优化接口响应时间40%\"\"服务日均10w+请求\"，数据比形容词更有说服力",pri:"m"});
+  if(/负责|参与/.test(resumeText) && !/主导|带领|独立/.test(resumeText)) tips.push({title:"突出你的角色与贡献",desc:"多用\"主导/独立完成/优化\"等动词，体现个人价值而非仅\"参与\"",pri:"l"});
+  tips.push({title:"简历关键词与 JD 对齐",desc:"将 JD 中的核心关键词自然融入简历，提升 HR 筛选与 ATS 系统通过率",pri:"m"});
+  if(softMiss.length) tips.push({title:"补充软技能佐证",desc:`通过具体事例体现 ${softMiss.slice(0,2).join("、")} 等素质，避免空洞自评`,pri:"l"});
+
+  // 评级
+  let verdict, vColor, desc;
+  if(score>=85){verdict="🌟 强烈推荐";vColor="var(--green)";desc="高度匹配岗位，建议优先投递并充分准备面试";}
+  else if(score>=70){verdict="✅ 推荐投递";vColor="var(--blue-2)";desc="整体匹配良好，补齐短板后命中率更高";}
+  else if(score>=55){verdict="⚠️ 可以尝试";vColor="var(--orange)";desc="部分匹配，需针对性优化简历与技能后再投递";}
+  else{verdict="❌ 匹配较弱";vColor="var(--red)";desc="差距较大，建议先补强核心技能或寻找更匹配岗位";}
+
+  return {score, verdict, vColor, desc,
+    jdSkills, rsSkills, matched, miss, extra,
+    jdSoft, rsSoft, softMatched, softMiss,
+    jdCerts, rsCerts, jdDeg, rsDeg, jdExp, rsExp,
+    checks, advantages, gaps, tips, bonus};
+}
+
+/* ===================== 渲染 ===================== */
+const $ = id => document.getElementById(id);
+function el(html){const d=document.createElement("div");d.innerHTML=html;return d.firstElementChild;}
+
+function renderEmpty(){
+  $("resultCard").innerHTML = `<div class="card-title"><span class="dot"></span> 匹配分析报告 <span class="num">AI 智能评估</span></div>
+    <div class="empty"><div class="ic">🔍</div><h3>等待开始匹配</h3><p>填写左侧岗位 JD 与简历后，点击「开始匹配」</p></div>`;
+}
+
+function renderLoading(){
+  $("resultCard").innerHTML = `<div class="card-title"><span class="dot"></span> 匹配分析报告 <span class="num">AI 分析中...</span></div>
+    <div class="loading">
+      <div class="brain"></div>
+      <h3>🤖 AI 正在深度分析</h3>
+      <div class="step" id="step">初始化匹配引擎...</div>
+    </div>`;
+}
+
+async function runSteps(steps){
+  const s = $("step"); if(!s) return;
+  for(const st of steps){
+    s.textContent = "▸ "+st;
+    await wait(380+Math.random()*260);
+  }
+}
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+
+function renderResult(r){
+  const ringC = 471, offset = ringC*(1 - r.score/100);
+  let hardHtml = "";
+  if(r.checks.length){
+    hardHtml = `<div class="res-section"><h4>🛡️ 硬性门槛检测 <span class="cnt">${r.checks.filter(c=>c.ok).length}/${r.checks.length} 通过</span></h4><div class="checklist">`+
+      r.checks.map(c=>`<div class="ci ${c.ok?'ok':'no'}"><div class="cic">${c.ok?'✓':'✕'}</div><div class="cit"><b>${c.label}</b><div class="cis">${c.detail}</div></div></div>`).join("")+
+      `</div></div>`;
+  } else {
+    hardHtml = `<div class="res-section"><h4>🛡️ 硬性门槛检测 <span class="cnt">未识别明确门槛</span></h4>
+      <div class="list-item tip"><div class="li-ic">ℹ️</div><div class="li-body"><span>JD 中未发现明确的学历/经验/证书硬性门槛，重点考察技能匹配度。</span></div></div></div>`;
+  }
+
+  const advHtml = r.advantages.length?`<div class="res-section"><h4>💪 核心优势 <span class="cnt">${r.advantages.length} 项</span></h4>`+
+    r.advantages.slice(0,7).map(a=>`<div class="list-item adv"><div class="li-ic">✦</div><div class="li-body"><b>${a.title}</b><span>${a.desc}</span></div></div>`).join("")+`</div>`
+    : `<div class="res-section"><h4>💪 核心优势</h4><div class="list-item tip"><div class="li-ic">ℹ️</div><div class="li-body"><span>暂未识别到明显优势，建议丰富简历内容。</span></div></div></div>`;
+
+  const gapHtml = r.gaps.length?`<div class="res-section"><h4>⚠️ 差距 / 风险 <span class="cnt">${r.gaps.length} 项</span></h4>`+
+    r.gaps.slice(0,7).map(g=>`<div class="list-item gap"><div class="li-ic">!</div><div class="li-body"><b>${g.title}</b><span>${g.desc}</span></div><span class="pri ${g.pri}">${g.pri==='h'?'高优先':g.pri==='m'?'中优先':'低优先'}</span></div>`).join("")+`</div>`
+    : `<div class="res-section"><h4>⚠️ 差距 / 风险</h4><div class="list-item tip"><div class="li-ic">✓</div><div class="li-body"><span>未发现明显差距，匹配度良好！</span></div></div></div>`;
+
+  const tipHtml = `<div class="res-section"><h4>💡 优化建议 <span class="cnt">${r.tips.length} 条</span></h4>`+
+    r.tips.map(t=>`<div class="list-item tip"><div class="li-ic">✎</div><div class="li-body"><b>${t.title}</b><span>${t.desc}</span></div><span class="pri ${t.pri}">${t.pri==='h'?'高优先':t.pri==='m'?'中优先':'低优先'}</span></div>`).join("")+`</div>`;
+
+  const skillTags = r.matched.length?`<div style="margin-top:8px"><div style="font-size:12px;color:var(--text-sub);margin-bottom:5px">命中技能</div>${r.matched.slice(0,10).map(s=>`<span class="tag adv"><span class="ti">✓</span>${s}</span>`).join("")}</div>`:"";
+  const missTags = r.miss.length?`<div style="margin-top:8px"><div style="font-size:12px;color:var(--text-sub);margin-bottom:5px">缺失技能</div>${r.miss.slice(0,10).map(s=>`<span class="tag gap"><span class="ti">✕</span>${s}</span>`).join("")}</div>`:"";
+
+  $("resultCard").innerHTML = `
+    <div class="card-title"><span class="dot"></span> 匹配分析报告 <span class="num">分析完成 · ${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</span></div>
+    <div class="score-wrap">
+      <div class="ring-box">
+        <svg width="170" height="170" viewBox="0 0 170 170">
+          <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0052d4"/><stop offset="50%" stop-color="#1890ff"/><stop offset="100%" stop-color="#00c6fb"/>
+          </linearGradient></defs>
+          <circle class="ring-bg" cx="85" cy="85" r="75"/>
+          <circle class="ring-fg" id="ringFg" cx="85" cy="85" r="75"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-score" id="ringScore">0<span class="u">分</span></div>
+          <div class="ring-label">匹配度</div>
+        </div>
+      </div>
+      <div class="score-meta">
+        <div class="verdict" style="color:${r.vColor}">${r.verdict}</div>
+        <div class="desc">${r.desc}</div>
+        <div class="mini-stat"><span>技能匹配</span><b>${r.matched.length}/${r.jdSkills.length||0}</b></div>
+        <div class="mini-stat"><span>软技能匹配</span><b>${r.softMatched.length}/${r.jdSoft.length||0}</b></div>
+        <div class="mini-stat"><span>硬性门槛</span><b>${r.checks.filter(c=>c.ok).length}/${r.checks.length||0} 通过</b></div>
+        <div class="mini-stat"><span>综合加分</span><b>+${r.bonus}</b></div>
+      </div>
+    </div>
+    ${skillTags}${missTags}
+    ${hardHtml}${advHtml}${gapHtml}${tipHtml}
+  `;
+
+  // 环形动画 + 数字滚动
+  setTimeout(()=>{
+    const fg=$("ringFg"); if(fg) fg.style.strokeDashoffset = offset;
+    let cur=0; const target=r.score; const sc=$("ringScore");
+    const iv=setInterval(()=>{ cur+=Math.max(1,Math.round((target-cur)/6));
+      if(cur>=target){cur=target;clearInterval(iv);}
+      if(sc) sc.innerHTML = cur+'<span class="u">分</span>';
+    },28);
+  },80);
+}
+
+/* ===================== 文件上传 ===================== */
+let fileContent = "";
+const uploadZone=$("uploadZone"), fileInput=$("fileInput"), fileChip=$("fileChip"),
+  fileNameEl=$("fileName"), fileRemove=$("fileRemove");
+
+function setChip(name){ fileNameEl.textContent=name; fileChip.classList.add("show"); }
+
+fileInput.addEventListener("change", e=>{ const f=e.target.files[0]; if(f) handleFile(f); });
+["dragover","dragenter"].forEach(ev=>uploadZone.addEventListener(ev,e=>{e.preventDefault();uploadZone.classList.add("drag");}));
+["dragleave","drop"].forEach(ev=>uploadZone.addEventListener(ev,e=>{e.preventDefault();uploadZone.classList.remove("drag");}));
+uploadZone.addEventListener("drop", e=>{ const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
+
+async function handleFile(file){
+  const name=file.name, ext=name.split(".").pop().toLowerCase();
+  setChip(name+"（解析中...）");
+  try{
+    let text="";
+    if(ext==="txt"||ext==="md"){
+      text = await file.text();
+    } else if(ext==="docx"){
+      if(typeof mammoth==="undefined") throw new Error("DOCX 解析库未加载，请检查网络");
+      const arrayBuffer=await file.arrayBuffer();
+      const res=await mammoth.extractRawText({arrayBuffer});
+      text=res.value;
+    } else if(ext==="pdf"){
+      if(typeof pdfjsLib==="undefined") throw new Error("PDF 解析库未加载");
+      pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const arrayBuffer=await file.arrayBuffer();
+      const pdf=await pdfjsLib.getDocument({data:arrayBuffer}).promise;
+      for(let i=1;i<=pdf.numPages;i++){ const page=await pdf.getPage(i); const c=await page.getTextContent(); text+=c.items.map(it=>it.str).join(" ")+"\n"; }
+    } else { throw new Error("暂不支持该格式，请上传 txt/docx/pdf"); }
+    fileContent=text;
+    $("resume").value = text.trim();
+    fileNameEl.textContent = `${name}（已解析 ${text.length} 字）`;
+  }catch(err){
+    fileChip.classList.remove("show");
+    fileContent="";
+    alert("文件解析失败："+err.message+"\n建议直接复制简历文本粘贴到输入框。");
+  }
+}
+fileRemove.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation();
+  fileChip.classList.remove("show"); fileInput.value=""; fileContent=""; });
+
+/* ===================== 主流程 ===================== */
+async function startMatch(){
+  const jd=$("jd").value.trim(), resume=$("resume").value.trim();
+  if(!jd){ alert("请输入岗位 JD"); $("jd").focus(); return; }
+  if(!resume){ alert("请输入简历内容或上传简历文件"); $("resume").focus(); return; }
+  if(jd.length<15){ alert("JD 内容过少，请粘贴更完整的职位描述"); return; }
+
+  const btn=$("matchBtn"); btn.disabled=true; btn.textContent="⏳ 分析中...";
+  renderLoading();
+  const steps=[
+    "正在解析岗位 JD 关键信息...",
+    "提取岗位技能要求与硬性门槛...",
+    "解析简历技能、经历与证书...",
+    "执行关键词智能匹配计算...",
+    "检测硬性门槛达标情况...",
+    "生成核心优势与差距分析...",
+    "输出个性化优化建议..."
+  ];
+  await runSteps(steps);
+  await wait(300);
+
+  const result = runMatch(jd, resume);
+  renderResult(result);
+
+  btn.disabled=false; btn.textContent="🚀 重新匹配";
+}
+
+$("matchBtn").addEventListener("click", startMatch);
+
+/* 示例数据 */
+$("demoBtn").addEventListener("click", ()=>{
+  $("jd").value = `岗位：Java后端开发工程师（2025届校招）
+部门：基础架构部
+职责：
+1. 参与公司核心后端服务的开发与维护
+2. 负责接口设计与数据库优化
+3. 协助排查线上问题，保障系统稳定性
+要求：
+1. 本科及以上学历，计算机/软件相关专业，应届毕业生
+2. 熟悉 Java 编程语言，了解 Spring Boot 框架
+3. 熟悉 MySQL 数据库，了解 Redis 缓存
+4. 了解 Linux 基本操作，熟悉 Git 版本管理
+5. 通过 CET-4，具备良好英语阅读能力
+6. 具备良好的沟通能力与团队协作精神，学习能力强，有责任心
+加分项：有实习经验、参与过开源项目、了解 Docker`;
+  $("resume").value = `张同学 | 计算机科学与技术 | 2025届本科
+教育背景：某211大学 计算机科学与技术 本科（2021-2025）
+技能栈：
+- 编程语言：Java、Python、JavaScript
+- 框架：Spring Boot、MyBatis、Vue
+- 数据库：MySQL、Redis
+- 工具：Git、Linux、Docker、Maven
+证书：CET-6（520分）、计算机二级
+项目经历：
+1. 校园二手交易平台（独立开发）：基于 Spring Boot + Vue + MySQL，实现商品发布、搜索、交易功能，使用 Redis 缓存热点数据，QPS 提升 40%。
+2. 选课系统优化：参与学校教务系统接口优化，使用 MyBatis 优化慢 SQL，接口响应时间降低 60%。
+实习经历：某互联网公司 后端开发实习生（3个月），参与微服务模块开发，使用 Git 协作。
+获奖：蓝桥杯 Java 组省赛一等奖、校级奖学金
+自我评价：学习能力强，有责任心，具备良好的沟通能力与团队协作能力，对技术有热情，有个人技术博客。`;
+  fileChip.classList.remove("show"); fileInput.value=""; fileContent="";
+});
+
+renderEmpty();
+</script>
+</body>
+</html>
